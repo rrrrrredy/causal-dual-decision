@@ -1,0 +1,38 @@
+# causal-dual-decision
+
+本项目研究 [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) 上的单 LoRA 双模决策。System 1 用一次 Prefill 读取选项概率，生成 0 个 Token。System 1.5 复用同一前缀状态，用最多 64 个额外 Token 做短推理，再次读取选项分布。两条路径共用因果语言主干和原生 LM Head。
+
+**当前阶段为 Week 1 工程冒烟。** 首版只用合成输入检查 G1 和 G8 的写入环节。LoRA 保持初始化状态，温度为 1。校准、对称性和净纠错收益仍待真实决策集验证。
+
+[在 Colab 打开 01_smoke.ipynb](https://colab.research.google.com/github/rrrrrredy/causal-dual-decision/blob/main/notebooks/01_smoke.ipynb)
+
+## 复现与证据
+
+1. 在 Colab 选择单卡 A100 或 H100 80GB，按顺序运行五个单元。模型权重只在 Colab 下载，无需训练数据。要求 Python ≥ 3.11、预装 torch ≥ 2.6。保留 torch，固定 `transformers==5.27.0`、`peft==0.22.0`。不需要 GitHub 私钥。若更新了已导入的依赖或源码 SHA，重启运行时后从 Cell 1 开始。
+2. 报告记录 Git SHA、工作树状态、依赖、GPU、模型仓库版本 SHA 和 LoRA 完整路径。模型 revision 默认把 `main` 解析成 SHA。复现时可将配置中的 revision 固定到报告值。常态 BF16。FP32 对照禁用 TF32，在同一实例上切换实际计算精度并还原。该对照检验 FP32 计算下的缓存等价性，原始载入权重仍为 BF16。
+3. 合成 128 题，四档真实 token 长度 × 四档选项数，每格 8 题。报告模板与 mask 核对、A–P 边界稳定性、相同草稿的完整重算与逐 Token 缓存对齐、交换草稿顺序的缓存隔离、混批行映射与物理压缩。选项分布在有效字母内归一化。全词表分配给有效选项的概率质量另报，不设数值下限。BF16 误差以每对读出的选项概率最大绝对差统计 P99，同时报告参考 top-2 间隔 ≥ 0.05 的翻转数和样本数。
+4. Probe ④ 单独注入调度，验早闭合、自然闭合恰好用满预算、强制闭合。Probe ⑤ 不注入草稿，分别预热并串行测每档 128 个请求，升级数为 0、25、128。25/128 是实际比例。64 Token 含开闭标记与换行。最后可闭合的位置也进行真正贪心。报告含同步后的预填充、续写及总墙钟 P50/P95，逐步 CUDA 事件耗时、PyTorch 峰值 allocated/reserved（门槛用 allocated）和逐请求 forward 输入核对。墙钟包括读出和轻量观测开销，不包括事后核验或写盘。非升级请求的续写墙钟记零，并另报仅升级请求的统计。
+5. 每次在 `MyDrive/causal_dual_decision/<run_id>/` 新建独立目录，写入 `w1_01_smoke_report.json` 后发布 `manifest.json`。以预期字节的 SHA-256 核对回读。旧结果不覆盖。G1 数值失败仍先尝试写报告，再报失败。G8 预检只证明当前挂载会话内的文件回读一致。跨会话持久性与断连恢复另行验收。
+
+## 版本与导出边界
+
+保留原生 `Qwen3_5ForConditionalGeneration`、视觉塔和官方配置，前向仅传文本。24 个 DeltaNet 层、8 个全注意力层中，LoRA 精确命中 200 个语言主干投影。仅 A/B 可训练，本轮不更新权重。Notebook 前向固定使用 [Transformers 5.27.0](https://github.com/huggingface/transformers/blob/v5.27.0/src/transformers/models/qwen3_5/modeling_qwen3_5.py#L1816) 的 `cache` / `out.cache` 和非卸载模式的 [DynamicCache](https://github.com/huggingface/transformers/blob/v5.27.0/src/transformers/cache_utils.py#L1265)。逻辑位置来自完整 mask，物理宽度读取首个全注意力层（索引 3）。压缩只改变批次轴。复制和重排辅助函数另识别 [5.3.0 的旧式四列表布局](https://github.com/huggingface/transformers/blob/v5.3.0/src/transformers/models/qwen3_5/modeling_qwen3_5.py)，不据此承诺旧版前向兼容。
+
+纯文本 `Qwen3_5ForCausalLM` 有省显存的潜力，但语言层键路径和配置层级不同，且会丢失视觉相关键。LoRA 白名单、合并后 Safetensors、模型配置及 tokenizer/processor 配套不能原样互换。[vLLM 注册表](https://github.com/vllm-project/vllm/blob/b6ff8524606d4be4717880298c7301a5973285b6/vllm/model_executor/models/registry.py) 与 [llama.cpp 转换器](https://github.com/ggml-org/llama.cpp/blob/40bf3642bf08b0d5ce1fed293178cdd9bb65b0b3/conversion/qwen.py#L761) 均注册了两类模型。实际合并、转换、加载和服务端缓存复用留待导出阶段验证。
+
+## Week 1 止损门
+
+| 门 | 验收条件 |
+|---|---|
+| G1 | 五探针逐项合格。模板与边界一致。FP32 16 题最大误差 `<1e-4`，BF16 128 题 P99 `≤0.005` 且高间隔零翻转。草稿交换零污染。混批压缩按同一 BF16 标准对齐。真实在线无前缀重算、逐题 `≤64`、20% 档平均 `≤12.8`、峰值 `≤68 GiB`。 |
+| G2 | 真实决策集在 64 Token 内自然闭合率 ≥95%，且改对题多于改错题，或在满足同一闭合率条件下获得明确的净概率收益。 |
+| G3 | 按真实增益选出 20% 题目的理论上界（Oracle）使全集 Brier 改善 ≥0.005。 |
+| G4 | 20% 预算可部署门控的 Brier 优于随机 ≥0.002。 |
+| G5 | Stage B 后 S1 准确率下降 ≤1 个百分点，Brier 恶化 ≤0.005。 |
+| G6 | 翻转下降、准确率无显著退化，并与规范选项排序对照。 |
+| G7 | 相对全量短思考省时，同时质量优于 S1。 |
+| G8 | 许可、去重、恢复均通过。本轮仅做 Drive 写入预检。 |
+
+Brier 取 `0.5 × Σ(pᵢ − qᵢ)²`。G1 以 Colab 回执为准。G2–G8 尚未验收，暂缓全量消融、GRPO 和 9B 训练。
+
+本仓库代码采用 [Apache-2.0](LICENSE)。第三方模型和数据遵循各自授权。

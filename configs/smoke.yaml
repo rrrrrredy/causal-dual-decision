@@ -1,0 +1,43 @@
+project: causal-dual-decision
+stage: W1-01-smoke
+seed: 42
+
+model:
+  model_id: Qwen/Qwen3.5-4B
+  revision: main
+  load_mode: native_conditional_generation
+  dtype: bfloat16
+  max_seq_len: 2048
+  fp32_parity_samples: 16
+
+lora:
+  r: 32
+  alpha: 64
+  dropout: 0.0
+  expected_module_count: 200
+  full_attention: [q_proj, k_proj, v_proj, o_proj]
+  linear_attention: [in_proj_qkv, in_proj_z, out_proj]
+  mlp: [gate_proj, up_proj, down_proj]
+  forbidden_substrings: [visual, vision, merger, multi_modal, embed_tokens, lm_head, in_proj_a, in_proj_b, conv1d, A_log, dt_bias, norm]
+
+protocol:
+  option_labels: ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]
+  assistant_prefix_suffix: "<|im_start|>assistant\n"
+  think_open: "<think>\n"
+  think_close: "</think>\n"
+  max_think_tokens: 64
+
+probes:
+  num_samples: 128
+  prompt_len_buckets: [96, 256, 640, 1400]
+  option_counts: [2, 4, 8, 16]
+  escalation_rates: [0.0, 0.2, 1.0]
+  gates:
+    fp32_max_abs_prob_diff: 1.0e-4
+    bf16_p99_abs_prob_diff: 5.0e-3
+    high_margin_threshold: 0.05
+    max_peak_vram_gib: 68.0
+    max_mean_tokens_at_20pct: 12.8
+
+storage:
+  drive_root: /content/drive/MyDrive/causal_dual_decision
