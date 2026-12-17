@@ -2,7 +2,9 @@
 
 本项目研究 [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) 上的单 LoRA 双模决策。System 1 用一次 Prefill 读取选项概率，生成 0 个 Token。System 1.5 复用同一前缀状态，用最多 64 个额外 Token 做短推理，再次读取选项分布。两条路径共用因果语言主干和原生 LM Head。
 
-**当前阶段为 W1-02 数据审计与 S1 基线。** [实测与修订裁决](results/week1.md) 保留原 G1 FAIL，G1-Revised PASS 仅放行本阶段。默认用原生 LM Head 的 FP32 选项行读出，离线分桶，在线单请求复用前缀。历史冒烟的原生读出与验收标准保持不变。
+**当前阶段为 W1-03 小规模 Stage A 对照。** [实测与实验约定](results/week1.md) 保留原 G1 FAIL、G1-Revised PASS 的放行范围和 W1-02 实测基线。默认用原生 LM Head 的 FP32 选项行读出，离线分桶，在线单请求复用前缀。历史冒烟的原生读出与验收标准保持不变。
+
+跑完 W1-02 后，把 [03_stage_a.ipynb](notebooks/03_stage_a.ipynb) 的代码格粘贴到原 Colab 页面末尾。仅用 Train、Dev 和 Calibration，比较 Base、A1、A2、A3。恢复点和评测结果保存到 Drive 的 `causal_dual_decision/w1_03/`。运行结束恢复原模型状态。
 
 [在 Colab 打开 01_smoke.ipynb](https://colab.research.google.com/github/rrrrrredy/causal-dual-decision/blob/main/notebooks/01_smoke.ipynb)
 

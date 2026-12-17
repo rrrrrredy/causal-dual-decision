@@ -1,0 +1,23 @@
+# The verified W1-02 receipt pins the three allowed work plans.
+report_path: /content/drive/MyDrive/causal_dual_decision/data_w1/w1_02_report.json
+report_sha256: 53c56a3036460461f2cb0eadcde0fb0c76ab70fad1b6a2aa0a2a55b180ff7d99
+drive_root: /content/drive/MyDrive/causal_dual_decision/w1_03
+
+# Match the W1-02 Dev protocol.
+seed: 42
+max_tokens: 2048
+batch_size: 16
+batch_tokens: 8192
+max_pad: 8
+ece_bins: 10
+
+groups_per_update: 16
+train_batch_tokens: 8192
+learning_rate: 0.0001
+warmup_updates: 12
+max_grad_norm: 1.0
+lambda_brier: 0.5
+lambda_sym: 0.05
+checkpoint_every: 100
+think_samples: 16
+think_tokens: 16
