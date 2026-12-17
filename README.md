@@ -2,11 +2,13 @@
 
 本项目研究 [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) 上的单 LoRA 双模决策。System 1 用一次 Prefill 读取选项概率，生成 0 个 Token。System 1.5 复用同一前缀状态，用最多 64 个额外 Token 做短推理，再次读取选项分布。两条路径共用因果语言主干和原生 LM Head。
 
-**当前阶段为 Week 1 工程冒烟。** 首版只用合成输入检查 G1 和 G8 的写入环节。LoRA 保持初始化状态，温度为 1。校准、对称性和净纠错收益仍待真实决策集验证。
+**当前阶段为 W1-02 数据审计与 S1 基线。** [实测与修订裁决](results/week1.md) 保留原 G1 FAIL，G1-Revised PASS 仅放行本阶段。默认用原生 LM Head 的 FP32 选项行读出，离线分桶，在线单请求复用前缀。历史冒烟的原生读出与验收标准保持不变。
 
 [在 Colab 打开 01_smoke.ipynb](https://colab.research.google.com/github/rrrrrredy/causal-dual-decision/blob/main/notebooks/01_smoke.ipynb)
 
-## 复现与证据
+已有热会话可将 [02_data.ipynb](notebooks/02_data.ipynb) 的代码格粘贴到 01 的末尾。复用 `r.model` 和 `tokenizer`，只在 Colab 处理数据。工作集、预测分片和报告保存在 Drive 的 `causal_dual_decision/data_w1/`。重连后先恢复 01 的环境和底座，再执行相同入口。
+
+## W1-01 复现与证据
 
 1. 在 Colab 选择单卡 A100 或 H100 80GB，按顺序运行五个单元。模型权重只在 Colab 下载，无需训练数据。要求 Python ≥ 3.11、预装 torch ≥ 2.6。保留 torch，固定 `transformers==5.27.0`、`peft==0.22.0`。不需要 GitHub 私钥。若更新了已导入的依赖或源码 SHA，重启运行时后从 Cell 1 开始。
 2. 报告记录 Git SHA、工作树状态、依赖、GPU、模型仓库版本 SHA 和 LoRA 完整路径。模型 revision 默认把 `main` 解析成 SHA。复现时可将配置中的 revision 固定到报告值。常态 BF16。FP32 对照禁用 TF32，在同一实例上切换实际计算精度并还原。该对照检验 FP32 计算下的缓存等价性，原始载入权重仍为 BF16。
@@ -33,6 +35,6 @@
 | G7 | 相对全量短思考省时，同时质量优于 S1。 |
 | G8 | 许可、去重、恢复均通过。本轮仅做 Drive 写入预检。 |
 
-Brier 取 `0.5 × Σ(pᵢ − qᵢ)²`。G1 以 Colab 回执为准。G2–G8 尚未验收，暂缓全量消融、GRPO 和 9B 训练。
+Brier 取 `0.5 × Σ(pᵢ − qᵢ)²`。上表记录原始门槛。[G1 修订意见](results/week1.md) 单独记录。G2–G8 尚未验收，暂缓全量消融、GRPO 和 9B 训练。
 
 本仓库代码采用 [Apache-2.0](LICENSE)。第三方模型和数据遵循各自授权。

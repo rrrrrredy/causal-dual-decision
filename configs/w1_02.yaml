@@ -1,0 +1,29 @@
+seed: 42
+max_tokens: 2048
+batch_size: 16
+batch_tokens: 8192
+max_pad: 8
+ece_bins: 10
+shard_size: 128
+pool_shard_size: 2048
+drive_root: /content/drive/MyDrive/causal_dual_decision/data_w1
+
+decisionbank_repo: jgeuter/DecisionBank
+decisionbank_revision: fbeee67758966fe78bfb008b28fc771924c0bc71
+decisionbank_config: DecisionBank-260k
+decisionbank_rows: 261561
+decisionbank_sums: SHA256SUMS
+decisionbank_sha256:
+  README.md: a226e52d296e480112095ead23e46628dd60dcbf7eaf2d62de72f67b48feecea
+  data/DecisionBank-260k/train-00000-of-00006.jsonl: cc114a021bfb190ba347837d824be1a6c4bc66baffa16193128243484aa237fc
+  data/DecisionBank-260k/train-00001-of-00006.jsonl: 58d1cbd0ab933a6e1d4b024797e36977f3fb3e44955ced8a3fc5c0dfb91251a3
+  data/DecisionBank-260k/train-00002-of-00006.jsonl: f2e73a854d18fe85ac561d03f6be0f9a9249cdd669f09fa42fe64d1cebe87179
+  data/DecisionBank-260k/train-00003-of-00006.jsonl: 81f52d0ed41262a8ff103484640a349fa07868348e81eaf4defc446577ce1fde
+  data/DecisionBank-260k/train-00004-of-00006.jsonl: 1a694f38c4b4e059467e18cfba482703492afd4d6b45550b4257acc1be4f236e
+  data/DecisionBank-260k/train-00005-of-00006.jsonl: f4802401f7ef7d38b5413d11578e15f16625ec40e67f3574aa95a181a3b8fa91
+
+opendecisions_repo: jgeuter/OpenDecisions
+opendecisions_revision: ff0b640be2b72c7d06d9d656a34ad6eed79ec7fe
+opendecisions_readme: README.md
+opendecisions_file: opendecisions.jsonl
+opendecisions_rows: 2352
