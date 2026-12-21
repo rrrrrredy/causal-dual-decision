@@ -2,9 +2,21 @@
 
 本项目研究 [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) 上的单 LoRA 双模决策。System 1 用一次 Prefill 读取选项概率，生成 0 个 Token。System 1.5 复用同一前缀状态，用最多 64 个额外 Token 做短推理，再次读取选项分布。两条路径共用因果语言主干和原生 LM Head。
 
-**当前阶段为 W1-05 冻结验收。** [实测与验收协议](results/week1.md) 记录 W1-04 回执及 W1-05 预登记口径。固定 B 第 250 步，独立拟合温度与路由，按用户已冻结的 Internal Holdout 检查 G2–G7。
+**当前阶段为 W1-06A 纯 CPU 开发诊断。** [W1-05 冻结验收](results/week1.md#w1-05-正式验收与归档) 中 G2、G3、G5、G6 通过，G4、G7 失败。封存原 Holdout，暂缓 9B 与训练。
 
-[在 Colab 打开 05_eval_routing.ipynb](https://colab.research.google.com/github/rrrrrredy/causal-dual-decision/blob/main/notebooks/05_eval_routing.ipynb)。在 W1-04 热会话粘贴该格，或在新 A100 运行时执行同一格。需要 Drive 中对应版本的 W1-02 工作集和 Base 逐题预测、A2 与 B 恢复点。冻结清单、每 128 题的分片和 `w1_05_report.json` 保存到 `causal_dual_decision/w1_05/`。相同协议可续跑，完成后直接回读报告。请保持单会话写入。
+[在 Colab 打开 06a_cpu_diag.ipynb](https://colab.research.google.com/github/rrrrrredy/causal-dual-decision/blob/main/notebooks/06a_cpu_diag.ipynb)。CPU 会话运行一格即可。原 W1-05 会话也可更新代码后调用 `src.cpu_diag.run_w1_06a(tokenizer=tokenizer)`。每次在个人 Drive 的 `causal_dual_decision/w1_06a/<run_id>/` 发布 `w1_06a_report.json` 与 `manifest.json`，回读核对 SHA-256。报告含 Routing 草稿原文，请勿提交到仓库。
+
+### W1-06A 的数据边界与决策规则
+
+1. 只读 W1-05 的 Calibration、Routing 配对分片和温度。W1-02 仅从两个对应工作集提取标签、软目标、来源及索引。净池是行式 JSONL，盘点时流式校验文件哈希，Arrow 仅读出 ID 与组件。原分区按完整组件分配，三份选择清单用于剔除已曝光组件。另按原种子重建长度筛查顺序，报出连同超长筛除题组件一起剔除的保守余量。新题仍需另查长度与来源。诊断不打开任何 Holdout 预测、工作集标签、历史报告或 OpenDecisions。
+2. 双温度沿用 W1-05，非自然闭合回退到 S1。固定两次都答错的题群，对比正确项和错误项的 Brier 贡献、正确项名次与熵。按来源、K 和归一化软目标熵分层。置信度分箱的可靠性与分辨率只描述 Top-1 正确性。按未融合的校准硬 Brier 收益升序抽查 Routing 中的 12 条 WW 草稿。
+3. Calibration 512 最小化硬 Brier，拟合全局线性、全局对数及熵差自适应对数融合。自适应权重为 `sigmoid(a + b × (H1 − H15))`，熵除以 `log(K)`。Routing 512 比较原 S1.5 与三种融合，在同一组五折中隔离完整组件。门控只用 S1 两种温度的熵、间隔、最大概率、K 和提示长度对数。Margin 沿用 W1-05 原始概率间隔。两阶段模型用逻辑回归估计收益为正的概率，两组岭回归分别估计改善和损失幅度。
+4. 只在训练四折上标准化、拟合并取预算阈值。按实际升级率计算组内均匀随机期望。两项收益分别等于 S1、匹配随机的硬 Brier 减策略硬 Brier。全局分配后拆报来源。六档折外阈值与精确回放分表，后者仅作描述。
+5. A6 只用名义 20% 的折外阈值。实际升级率须大于零且不超过 20%，绝对收益为正，相对收益至少 0.002。开发筛选将稳定性定义为两项收益同为正的折至少三折，固定 WW 相对未融合 S1.5 的恢复在总体和至少三折为正。全部及升级子集的自然闭合平均权重均须大于 0.05，避免仅退回 S1。列出全部满足条件的组合，不自动选冠军。建议只决定下一步研究方向，不改原判，不自动执行训练或独立验收。
+
+### 既有实验
+
+[05_eval_routing.ipynb](notebooks/05_eval_routing.ipynb) 为 W1-05 冻结协议存档。W1-06A 不需要重跑该实验。
 
 [在 Colab 打开 04_stage_b.ipynb](https://colab.research.google.com/github/rrrrrredy/causal-dual-decision/blob/main/notebooks/04_stage_b.ipynb)。需已完成对应版本的 W1-02 和 W1-03。原 A100 页面可直接粘贴该代码格，新会话可执行同一格恢复。Train 采样和训练完成后才读 Dev。草稿、恢复点和预检报告都留在 Drive 的 `causal_dual_decision/w1_04/`。
 
@@ -41,6 +53,6 @@
 | G7 | 相对全量短思考省时，同时质量优于 S1。 |
 | G8 | 许可、去重、恢复均通过。本轮仅做 Drive 写入预检。 |
 
-Brier 取 `0.5 × Σ(pᵢ − qᵢ)²`。上表记录原始门槛。[G1 修订意见](results/week1.md) 单独记录。G2–G8 尚未验收，暂缓全量消融、GRPO 和 9B 训练。
+Brier 取 `0.5 × Σ(pᵢ − qᵢ)²`。上表记录原始门槛。[Week 1 记录](results/week1.md) 保留 G1 修订意见与 G2–G7 正式裁决。G8 的完整断连恢复仍待验证。
 
 本仓库代码采用 [Apache-2.0](LICENSE)。第三方模型和数据遵循各自授权。
