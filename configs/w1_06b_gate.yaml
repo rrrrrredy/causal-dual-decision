@@ -1,0 +1,24 @@
+# W1-06B step 250. Prechecks are from the archived Dev receipt, not from the gate targets.
+report_sha256: "442c27bb3b6c53e22d9c8cf9f3ce933fe465025acf25a9a89686f7b55b6de596"
+oracle_config_sha256: "3242b4d56343ff55c20c16ad2df54813ad49b92c4f5b5fa0413337f39a1bbfa6"
+oracle_inputs_sha256: "fb2b387da356a3cf1493284b1033fdc2eb398db0bc9a02371fd8baa0bff94c41"
+oracle_diag_sha256: "e64b0eb520f1dd78ef3c332d90bf533cb5bea33e169654590b45b6a8aab99817"
+dev:
+  B2:
+    checkpoint: "cf634cf67a6409ba233d5813b0ac279637fe85ed3bf152b1168b464f524f9ce0"
+    step: 250
+    accuracy_delta: -0.0078125
+    brier_delta: -0.0035414488236251845
+    n: 256
+    natural: 248
+    WR: 7
+    RW: 5
+  B1:
+    checkpoint: "3ed86ce98945824596ddeefe37a95881662d83c5f045943dd963a3f60ff45702"
+    step: 250
+    accuracy_delta: 0
+    brier_delta: -0.0030231790575635104
+    n: 256
+    natural: 246
+    WR: 8
+    RW: 5

@@ -2,7 +2,17 @@
 
 本项目研究 [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) 上的单 LoRA 双模决策。System 1 用一次 Prefill 读取选项概率，生成 0 个 Token。System 1.5 复用同一前缀状态，用最多 64 个额外 Token 做短推理，再次读取选项分布。两条路径共用因果语言主干和原生 LM Head。
 
-**当前阶段为 W1-06B-Oracle 纯 CPU 开发诊断。** [W1-06B 审计与 A6-Revised](results/week1.md#w1-06b-审计与归档) 记录了双错题损失的改善与门控缺口。保留 W1-05 原判，暂缓扩量、独立终审、9B 和 GRPO。
+**当前阶段为 W1-06B-Gate 纯 CPU 门控对照。** [Oracle 审计](results/week1.md#w1-06b-oracle-审计与归档) 记录了收益集中度和熵排序的非单调迹象。保留 W1-05 原判，暂缓扩量、独立终审、9B 和 GRPO。
+
+### W1-06B-Gate
+
+[在 Colab 打开 06b_gate_diag.ipynb](https://colab.research.google.com/github/rrrrrredy/causal-dual-decision/blob/main/notebooks/06b_gate_diag.ipynb)。选择 CPU，运行一格并挂载已有 Drive。已运行 Oracle 的会话可以更新代码后直接调用 `src.gate_diag.run_w1_06b_gate()`。无需模型或分词器。
+
+1. [固定回执](configs/w1_06b_gate.yaml) 绑定 B2 和 B1 第 250 步的 Dev 预检与 [Oracle 输入清单](configs/w1_06b_oracle.yaml)。只读取旧 Calibration 和 Routing 各 512 题、这两组的配对预测与冻结参数。全部使用未融合 S1.5，非自然闭合回退 S1。
+2. 主门控为 B2 的 `ridge_interaction`。记 h 为原始 S1 熵除以 ln(K)，m 为原始前两名概率差，s 为两者之和。岭回归和收益正负分类器分别在原八维特征上增加 h²、m² 和 h(1−s)，仅在训练侧标准化，正则固定 10。两个无参数分数为 4h(1−h) 与 4p₁p₂。保留原岭回归、收益分类器、原始熵、校准熵和原始 Margin。
+3. Routing 使用原温度及 488 个组件的原五折。双向迁移各自仅用源区拟合 T1、自然闭合 T2、标准化、门控和各预算阈值。源区按分数降序和 UID 的 SHA-256 升序取前 ⌊N × 预算⌋ 题的边界，同分规则一起迁移。反向使用临时 Routing 温度。目标区精确排序只作诊断。
+4. 主表并排显示名义 20% 冻结阈值与精确 102 题回放，另存 10%、30%、50% 两套结果。各预算按目标区完整组件配对重采样 2,000 次，对照同列原岭回归。固定拟合及动作，随机期望匹配每次实际升级数，区间不覆盖重训与选型。20% 另报来源、四象限、原始归一化熵五个等宽区间及 K 分组的升级率、组内和已选条件平均收益。剔除检验整组移除已选题净收益之和最大的正贡献组件，不补选。
+5. 详见[预登记判定](results/week1.md#w1-06b-gate-开发判定)。每次向个人 Drive 的 `causal_dual_decision/w1_06b_gate/<run_id>/` 原子发布 `w1_06b_gate_report.json` 和 `manifest.json`，回读校验 SHA-256。返回的 `["report"]["verdict"]` 包含判定与未达标项。逐题索引与分数仅保存在个人 Drive。
 
 ### W1-06B-Oracle
 
