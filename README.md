@@ -2,7 +2,19 @@
 
 本项目研究 [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) 上的单 LoRA 双模决策。System 1 用一次 Prefill 读取选项概率，生成 0 个 Token。System 1.5 复用同一前缀状态，用最多 64 个额外 Token 做短推理，再次读取选项分布。两条路径共用因果语言主干和原生 LM Head。
 
-**当前阶段为 W1-06A 纯 CPU 开发诊断。** [W1-05 冻结验收](results/week1.md#w1-05-正式验收与归档) 中 G2、G3、G5、G6 通过，G4、G7 失败。封存原 Holdout，暂缓 9B 与训练。
+**当前阶段为 W1-06B 的 4B Stage B 修正对照。** [W1-06A 开发诊断](results/week1.md#w1-06a-开发诊断与归档) 发现概率融合能缓解双错题损失，折外门控仍未通过 A6。保留 W1-05 原判，暂缓 9B 和 GRPO。
+
+[在 Colab 打开 06b_stage_b_fix.ipynb](https://colab.research.google.com/github/rrrrrredy/causal-dual-decision/blob/main/notebooks/06b_stage_b_fix.ipynb)。使用单张 A100 80 GB 和原有 Drive 产物。原 A100 会话更新仓库后调用 `src.stage_b_fix.run_w1_06b(r.model, tokenizer, model_revision=revision)`。干净会话执行 Notebook 唯一代码格。请保持单会话写入。
+
+### W1-06B 对照与恢复
+
+1. B0 复用 W1-04 第 250 步权重及 Dev 记录。只在原 Train 4,000 题上挖掘。按固定种子从原有成功草稿选 750 条。冻结 B0 对至多 896 道未入选题做部署格式贪心解码，优先原高难候选。从自然闭合、正文合格、B0 原始软 Brier 收益不大于零的记录中优先保留高置信错误与 WW。目标为 200 条 B0 自生成、50 条旧底座草稿。旧草稿先用 A2 记录筛选，再由 B0 在同一原题前缀下评分。单一来源不足时只用另一来源的合格负例补足，实际配比随报告保存。
+2. 每题只训练一次，1,000 道双模题组件互异。B1、B2 使用同一份固定顺序和相同输入，从 A2 第 250 步分别初始化。250 次更新，每步含 12 道锚题及 3 正 1 负双模题。S1 的软目标 CE 对 16 题平均。草稿 CE 在每条成功草稿内按 Token 平均，再对 3 条取均值。负草稿的正文与闭合符均无生成标签，决策梯度仍通过这些上下文。S1.5 对 4 题的原始软目标计算 CE。B2 同时计算规范化 Brier。总损失为 `S1 + 0.5 × draft + 0.5 × (S1.5 CE + λ × Brier)`，B1 的 λ 为 0，B2 为 0.5。B1 与 B0 同时改变了双模题构成和生成监督，B2 与 B1 的差异只来自附加损失。
+3. 两组完成训练后，按 W1-04 口径检查 Dev 512 的 S1 保持及前 256 题的缓存续写。仅在原 Calibration 512 拟合各自温度和融合，在原 Routing 512 复用 W1-06A 五折。分别统计各组 WW 和固定 B0 WW。闭合后原始最高概率仅在自然闭合错题上统计，另报高置信错题占全体的比例。开发比较不重开旧 Holdout，不访问任何新分区或外部集。
+4. 产物保存在 `MyDrive/causal_dual_decision/w1_06b/<experiment>/`。采样与配对预测逐片提交。每组每 50 步保存 LoRA、AdamW、调度器和 RNG 的完整快照，中间每步写入带 FP32 主权重哈希的回执。重连后重跑同一格，自动从最后完整快照重放其后的更新。若 GPU 重放产生数值差异，记录 `replay_match=false` 并使用从完整快照重算的结果。已完成的组不重训。完整快照合计约 7.3 GB，另留分片和临时写入空间。
+5. 入口在退出时还原未微调适配器及 RNG，打印 `w1_06b_report.json` 路径及报告和清单的 SHA-256。各组完整曲线与折外阈值见报告中的 `arms.<组名>.diagnostics` 所指清单。
+
+### W1-06A 纯 CPU 开发诊断
 
 [在 Colab 打开 06a_cpu_diag.ipynb](https://colab.research.google.com/github/rrrrrredy/causal-dual-decision/blob/main/notebooks/06a_cpu_diag.ipynb)。CPU 会话运行一格即可。原 W1-05 会话也可更新代码后调用 `src.cpu_diag.run_w1_06a(tokenizer=tokenizer)`。每次在个人 Drive 的 `causal_dual_decision/w1_06a/<run_id>/` 发布 `w1_06a_report.json` 与 `manifest.json`，回读核对 SHA-256。报告含 Routing 草稿原文，请勿提交到仓库。
 

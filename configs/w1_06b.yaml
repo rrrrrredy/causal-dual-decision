@@ -1,0 +1,26 @@
+# W1-06B. Inherit the immutable A2, optimizer and budget from w1_04.yaml.
+# The B0 adapter and original Dev receipt are pinned by w1_05.yaml.
+drafts_manifest_sha256: 60f5b4027bec76b1272824003c21cac68954cf24162a832666412cb1867c9df6
+diagnostic_sha256: d7a566c77be334c315b2f11fa4c0c4fcbf41b8fe3d06353be5e83a4505260d64
+# Reuse the audited Calibration fits for the B0 control only.
+b0_pools:
+  s15: {}
+  linear: {alpha: 0.2720685085471259}
+  log: {alpha: 0.25000336971038156}
+  adaptive_log: {a: -1.57526353685418, b: 2.317060853103978}
+on_policy_prompts: 896
+on_policy_target: 200
+wrong_confidence: 0.90
+lambda_brier: 0.5
+checkpoint_every: 50
+# Only these original W1-06A source files define the cross-fitted comparison.
+diagnostic_code:
+  checkpoint.py: d5ee0680af726ac099cffb247fc5e53a370de6a0810cae77f28118cf8554cef2
+  cpu_diag.py: 49ce6d9e5ae097a83cdc04fd3f0f3295a223a997dec41c652a39a66e31776410
+  diag_inputs.py: c214e8eca69c8753f6475eab08d37ac71c4c8c10d0e0c3080fe8410d7e7c6963
+routing_fold_digests:
+  - ff09ce9425c458cfc1f21061f25db1f997f5c0cd5e48c27f256fa2bbad893f12
+  - 71c2988a881103ca6b23269ed08fc586f68fdb83a4a0cde3a00e17875bc67496
+  - 1548fcdb9cbe27c04cf28d9bf33ef57fa3aa03ce55aa673f7e61eca826e1788b
+  - fd9bd187d7b8bc8bccb461c4f4e5ae1e02cbabea0562765cb1ad70126eb48151
+  - 4dc8a89fa5e4febe98fc0cbebf56b5d9e058705a6f48d967455f8d7987be44b6
