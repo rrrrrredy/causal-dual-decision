@@ -2,7 +2,9 @@
 
 本项目研究 [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) 上的单 LoRA 双模决策。System 1 用一次 Prefill 读取选项概率，生成 0 个 Token。System 1.5 复用同一前缀状态，用最多 64 个额外 Token 做短推理，再次读取选项分布。两条路径共用因果语言主干和原生 LM Head。
 
-**当前阶段为 W1-03 小规模 Stage A 对照。** [实测与实验约定](results/week1.md) 保留原 G1 FAIL、G1-Revised PASS 的放行范围和 W1-02 实测基线。默认用原生 LM Head 的 FP32 选项行读出，离线分桶，在线单请求复用前缀。历史冒烟的原生读出与验收标准保持不变。
+**当前阶段为 W1-04 短草稿采样和 Stage B 联合训练。** [实测与实验约定](results/week1.md) 记录原 G1、修订放行范围、W1-02 和 W1-03 实测。以 A2 第 250 步为起点，继续使用原生 LM Head 的 FP32 选项行读出。
+
+[在 Colab 打开 04_stage_b.ipynb](https://colab.research.google.com/github/rrrrrredy/causal-dual-decision/blob/main/notebooks/04_stage_b.ipynb)。需已完成对应版本的 W1-02 和 W1-03。原 A100 页面可直接粘贴该代码格，新会话可执行同一格恢复。Train 采样和训练完成后才读 Dev。草稿、恢复点和预检报告都留在 Drive 的 `causal_dual_decision/w1_04/`。
 
 跑完 W1-02 后，把 [03_stage_a.ipynb](notebooks/03_stage_a.ipynb) 的代码格粘贴到原 Colab 页面末尾。仅用 Train、Dev 和 Calibration，比较 Base、A1、A2、A3。恢复点和评测结果保存到 Drive 的 `causal_dual_decision/w1_03/`。运行结束恢复原模型状态。
 

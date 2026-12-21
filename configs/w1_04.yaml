@@ -1,0 +1,43 @@
+# Pinned W1-03 inputs. Only the selected adapter is loaded in Colab.
+root: /content/drive/MyDrive/causal_dual_decision
+model_revision: 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
+tokenizer_sha256: 32eff12a8939839df1661a0afde601ac3044c64fbc4fb70f79367df1d5708794
+experiment: 9a3ae5c859a453bc11ed050b593841dd320a849c48944562153f28fc95f8c125
+report_dir: 6c1c3d6ac77328ac3a18294fa99a70850844d5eb3eaf9354a67ccbab1cd60095
+report_sha256: 71ee990cf234ce05d74c6be0aa269f53a6eee6990543c9043f5b92f5e0a1e5ae
+best_sha256: 1fe6dd067aa2af37deed0588e13ff933aaf9ecfe6cfeba187e3e66255d118b73
+a2_manifest_sha256: aa429698ee5c89b12a533b0ecf4a9268604f0cd2fcfa7cf7b610672d2dc4c753
+adapter_sha256: 13c6633afc7b729c1d1858acf30dababa7a9c9747a4b16d0a982495192ccf784
+train_sha256: c8d597e679ad75179f34aa86e52e78957fcced3e0a0812c8410950c552395808
+dev_sha256: de568e2bda1e687fb38edc4956b8cd341d6e4f39f747e6762e072a088e0e4ca3
+
+# Original W1-03 S1 evaluation protocol.
+seed: 42
+max_tokens: 2048
+batch_size: 16
+batch_tokens: 8192
+max_pad: 8
+ece_bins: 10
+
+# Train-only proposal and rejection sampling.
+shard_size: 160
+decode_batch: 64
+decode_tokens: 24576
+decode_pad: 32
+attempts: 2
+top_k: 32
+temperature: 0.7
+min_body: 12
+min_drafts: 512
+target_drafts: 1000
+
+# 12 S1-only anchors plus 4 dual examples per update.
+train_batch_tokens: 8192
+w1: 1.0
+wd: 0.5
+w2: 0.5
+learning_rate: 0.00002
+warmup_updates: 8
+max_grad_norm: 1.0
+checkpoint_every: 64
+g2_rows: 256
