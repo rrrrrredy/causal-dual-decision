@@ -1,0 +1,29 @@
+# W1-05 is evaluation only. One frozen protocol under root/w1_05.
+root: /content/drive/MyDrive/causal_dual_decision
+model_revision: 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
+tokenizer_sha256: 32eff12a8939839df1661a0afde601ac3044c64fbc4fb70f79367df1d5708794
+work_report_sha256: 53c56a3036460461f2cb0eadcde0fb0c76ab70fad1b6a2aa0a2a55b180ff7d99
+b_experiment: 6deb244fbc916b638025d0cfc30869a18672784fd888deb791f2baf627f361c1
+b_run: 0250-ac34a079c7e844dab08dce1b1bf9cb34
+b_report: 796e005a864a7f82951afc0f0d99e303476a6cafd741d6d49ca7326de7215e28
+b_report_sha256: 240c45a84aec77c9f82cabae2517eff1fb8c253ec837334a4a10bf249169eeef
+b_manifest_sha256: a9dcc76af3585fca59f22f253b4cf04af1075dbbbfae8d2af7e724f69aef9e0c
+b_adapter_sha256: 74fec15fcb301220fe42ece5d6df1ab2ad68c0faee8a987f72b38917cbfb5403
+a2_adapter_sha256: 13c6633afc7b729c1d1858acf30dababa7a9c9747a4b16d0a982495192ccf784
+
+seed: 42
+max_tokens: 2048
+batch_size: 16
+batch_tokens: 8192
+max_pad: 8
+ece_bins: 10
+decode_batch: 64
+decode_tokens: 24576
+decode_pad: 32
+shard_size: 128
+
+# Prespecified on Dev. Margin ranks the smallest raw S1 probability gap first.
+primary: calibrated_entropy
+ridge_alpha: 10.0
+random_trials: 256
+bootstrap_trials: 2000

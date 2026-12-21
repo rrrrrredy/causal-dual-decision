@@ -2,7 +2,9 @@
 
 本项目研究 [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) 上的单 LoRA 双模决策。System 1 用一次 Prefill 读取选项概率，生成 0 个 Token。System 1.5 复用同一前缀状态，用最多 64 个额外 Token 做短推理，再次读取选项分布。两条路径共用因果语言主干和原生 LM Head。
 
-**当前阶段为 W1-04 短草稿采样和 Stage B 联合训练。** [实测与实验约定](results/week1.md) 记录原 G1、修订放行范围、W1-02 和 W1-03 实测。以 A2 第 250 步为起点，继续使用原生 LM Head 的 FP32 选项行读出。
+**当前阶段为 W1-05 冻结验收。** [实测与验收协议](results/week1.md) 记录 W1-04 回执及 W1-05 预登记口径。固定 B 第 250 步，独立拟合温度与路由，按用户已冻结的 Internal Holdout 检查 G2–G7。
+
+[在 Colab 打开 05_eval_routing.ipynb](https://colab.research.google.com/github/rrrrrredy/causal-dual-decision/blob/main/notebooks/05_eval_routing.ipynb)。在 W1-04 热会话粘贴该格，或在新 A100 运行时执行同一格。需要 Drive 中对应版本的 W1-02 工作集和 Base 逐题预测、A2 与 B 恢复点。冻结清单、每 128 题的分片和 `w1_05_report.json` 保存到 `causal_dual_decision/w1_05/`。相同协议可续跑，完成后直接回读报告。请保持单会话写入。
 
 [在 Colab 打开 04_stage_b.ipynb](https://colab.research.google.com/github/rrrrrredy/causal-dual-decision/blob/main/notebooks/04_stage_b.ipynb)。需已完成对应版本的 W1-02 和 W1-03。原 A100 页面可直接粘贴该代码格，新会话可执行同一格恢复。Train 采样和训练完成后才读 Dev。草稿、恢复点和预检报告都留在 Drive 的 `causal_dual_decision/w1_04/`。
 
