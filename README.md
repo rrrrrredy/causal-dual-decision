@@ -2,11 +2,21 @@
 
 本项目研究 [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) 上的单 LoRA 双模决策。System 1 用一次 Prefill 读取选项概率，生成 0 个 Token。System 1.5 复用同一前缀状态，用最多 64 个额外 Token 做短推理，再次读取选项分布。两条路径共用因果语言主干和原生 LM Head。
 
-**当前阶段为 W1-06B 的 4B Stage B 修正对照。** [W1-06A 开发诊断](results/week1.md#w1-06a-开发诊断与归档) 发现概率融合能缓解双错题损失，折外门控仍未通过 A6。保留 W1-05 原判，暂缓 9B 和 GRPO。
+**当前阶段为 W1-06B-Oracle 纯 CPU 开发诊断。** [W1-06B 审计与 A6-Revised](results/week1.md#w1-06b-审计与归档) 记录了双错题损失的改善与门控缺口。保留 W1-05 原判，暂缓扩量、独立终审、9B 和 GRPO。
 
-[在 Colab 打开 06b_stage_b_fix.ipynb](https://colab.research.google.com/github/rrrrrredy/causal-dual-decision/blob/main/notebooks/06b_stage_b_fix.ipynb)。使用单张 A100 80 GB 和原有 Drive 产物。原 A100 会话更新仓库后调用 `src.stage_b_fix.run_w1_06b(r.model, tokenizer, model_revision=revision)`。干净会话执行 Notebook 唯一代码格。请保持单会话写入。
+### W1-06B-Oracle
+
+[在 Colab 打开 06b_oracle_diag.ipynb](https://colab.research.google.com/github/rrrrrredy/causal-dual-decision/blob/main/notebooks/06b_oracle_diag.ipynb)。纯 CPU 会话挂载原 Drive 并运行一格。已有会话更新仓库后调用 `src.oracle_diag.run_w1_06b_oracle(tokenizer=tokenizer)`。冷启动仅需指定版本的 `tokenizer.json`，不加载模型。
+
+1. 只读取 [固定清单](configs/w1_06b_oracle.yaml) 对应的旧 Calibration、Routing 两份 W1-02 工作集投影及 B0/B1/B2 配对预测和冻结参数。温度和自适应对数融合权重保持不变。原存档未逐题保存门控动作，按原五折、特征、惩罚和训练折阈值复算。逐一核对 30 组名义 20% 的实际题数、双收益和双正折数。
+2. 两个分区分别报告未融合与自适应融合的校准硬 Brier 收益。按收益降序、UID 的 SHA-256 破同分，10/20/30/50% 分别强制选择 51/102/153/256 题。Top 5/10/20% 集中度按全体正收益总量归一化。按升级后实际答案划分 RR、WR、RW、WW，另保留未融合 WW 和固定 B0 WW。子群净损益按全升级计算。
+3. 仅在 Routing 对比五个门控。折外阈值与精确回放分表，捕获率用同组、同融合、同实际题数的相对 Oracle 收益作分母。20% 阈值下额外报告命中前 102 题的数量、漏掉的正收益和误选损失。免费 S1 特征使用原始概率、两种温度的归一化熵以及提示长度。三组画像优先归入 Oracle 前 102 题，其次为已选亏损 WW/RW 和其余未选题，其余已选题只记数量。
+4. 每个分区按完整去重组件配对重采样 2,000 次，各组共用抽样。固定预测和折外动作，每次按实际升级题数重算随机期望与 Oracle。区间反映开发集抽样波动，不覆盖重新训练或选型的变异。
+5. 报告及 SHA-256 清单原子发布至 `MyDrive/causal_dual_decision/w1_06b_oracle/<run_id>/`。逐题数组使用 `index` 中的 UID 顺序，返回值 `["report"]["B2_review"]` 含 5 条 Calibration 和 10 条 Routing 的草稿原文。请将报告留在个人 Drive。
 
 ### W1-06B 对照与恢复
+
+[在 Colab 打开 06b_stage_b_fix.ipynb](https://colab.research.google.com/github/rrrrrredy/causal-dual-decision/blob/main/notebooks/06b_stage_b_fix.ipynb)。使用单张 A100 80 GB 和原有 Drive 产物。原 A100 会话更新仓库后调用 `src.stage_b_fix.run_w1_06b(r.model, tokenizer, model_revision=revision)`。干净会话执行 Notebook 唯一代码格。请保持单会话写入。
 
 1. B0 复用 W1-04 第 250 步权重及 Dev 记录。只在原 Train 4,000 题上挖掘。按固定种子从原有成功草稿选 750 条。冻结 B0 对至多 896 道未入选题做部署格式贪心解码，优先原高难候选。从自然闭合、正文合格、B0 原始软 Brier 收益不大于零的记录中优先保留高置信错误与 WW。目标为 200 条 B0 自生成、50 条旧底座草稿。旧草稿先用 A2 记录筛选，再由 B0 在同一原题前缀下评分。单一来源不足时只用另一来源的合格负例补足，实际配比随报告保存。
 2. 每题只训练一次，1,000 道双模题组件互异。B1、B2 使用同一份固定顺序和相同输入，从 A2 第 250 步分别初始化。250 次更新，每步含 12 道锚题及 3 正 1 负双模题。S1 的软目标 CE 对 16 题平均。草稿 CE 在每条成功草稿内按 Token 平均，再对 3 条取均值。负草稿的正文与闭合符均无生成标签，决策梯度仍通过这些上下文。S1.5 对 4 题的原始软目标计算 CE。B2 同时计算规范化 Brier。总损失为 `S1 + 0.5 × draft + 0.5 × (S1.5 CE + λ × Brier)`，B1 的 λ 为 0，B2 为 0.5。B1 与 B0 同时改变了双模题构成和生成监督，B2 与 B1 的差异只来自附加损失。
