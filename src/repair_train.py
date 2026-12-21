@@ -153,11 +153,11 @@ def _mine(run, exp, rows, decoder, cfg):
     return positives, both, summary
 
 
-def _steps(rows, selected, decoder, cfg):
+def _steps(rows, selected, decoder, cfg, *, updates=250):
     rng = random.Random(cfg["seed"])
     index = {r["id"]: r for r in rows}
     chosen = {g["id"] for g in selected}
-    d.need(len(selected) == len(chosen) == len({index[i]["component"] for i in chosen}) == 1000,
+    d.need(len(selected) == len(chosen) == len({index[i]["component"] for i in chosen}) == 4 * updates,
            "One dual row per component required")
     anchors, pos, neg = [], [], []
     pool = [r for r in rows if r["id"] not in chosen]
@@ -179,7 +179,7 @@ def _steps(rows, selected, decoder, cfg):
         # Offset and CE targets are separate. A masked negative still has a full suffix.
         (pos if success else neg).append((ids, row["target_distribution"], len(suffix),
                                           target if success else (), row["id"]))
-    d.need((len(anchors), len(pos), len(neg)) == (3000, 750, 250), "Invalid Train mix")
+    d.need((len(anchors), len(pos), len(neg)) == (12 * updates, 3 * updates, updates), "Invalid Train mix")
     for seq in (anchors, pos, neg):
         rng.shuffle(seq)
         seq.sort(key=lambda item: len(item[0]))
@@ -189,7 +189,7 @@ def _steps(rows, selected, decoder, cfg):
     rng.shuffle(a_blocks)
     rng.shuffle(dual)
     steps = list(zip(a_blocks, dual, strict=True))
-    d.need(len(steps) == 250 and all(len(a) == 12 and len(b) == 4 and sum(bool(v[3]) for v in b) == 3
+    d.need(len(steps) == updates and all(len(a) == 12 and len(b) == 4 and sum(bool(v[3]) for v in b) == 3
                                      for a, b in steps), "Each update requires 12 + 3 + 1 rows")
     d.need(Counter(v[4] for step in steps for task in step for v in task) == Counter(index.keys()),
            "Every Train ID must occur exactly once")
@@ -279,7 +279,7 @@ def fit(folder, decoder, params, a2, steps, cfg, lam):
     """Same A2 FP32 initialization, BF16 execution, optimizer and LR schedule as W1-04."""
     start, ref, stats = train._latest(folder, len(steps))
     name = folder.name
-    print(f"[{name}] full snapshot {start}/250 | lambda={lam} | plan={folder.parent.name[:12]}", flush=True)
+    print(f"[{name}] full snapshot {start}/{len(steps)} | lambda={lam} | plan={folder.parent.name[:12]}", flush=True)
     if start == len(steps):
         return ref, stats
     saved = load_file(str(train._adapter_path(ref) if ref else a2))
@@ -345,7 +345,7 @@ def fit(folder, decoder, params, a2, steps, cfg, lam):
                 _record(folder, master, step, item)
             if step == start + 1 or step % 20 == 0 or step == len(steps):
                 eta = (time.monotonic() - begin) * (len(steps) - step) / (step - start) / 60
-                print(f"[{name}] {step}/250 S1={s1:.4f} draft={draft:.4f} S15={s15:.4f} "
+                print(f"[{name}] {step}/{len(steps)} S1={s1:.4f} draft={draft:.4f} S15={s15:.4f} "
                       f"Brier={brier:.4f} peak={item['peak_GiB']:.2f} GiB ETA={eta:.1f} min", flush=True)
     finally:
         text.eval()

@@ -2,7 +2,15 @@
 
 本项目研究 [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) 上的单 LoRA 双模决策。System 1 用一次 Prefill 读取选项概率，生成 0 个 Token。System 1.5 复用同一前缀状态，用最多 64 个额外 Token 做短推理，再次读取选项分布。两条路径共用因果语言主干和原生 LM Head。
 
-**当前阶段为 W1-06B-Gate 纯 CPU 门控对照。** [Oracle 审计](results/week1.md#w1-06b-oracle-审计与归档) 记录了收益集中度和熵排序的非单调迹象。保留 W1-05 原判，暂缓扩量、独立终审、9B 和 GRPO。
+**当前阶段为 W1-06B-scale，4B 开发实验待 Colab 实测。** [Gate 归档](results/week1.md#w1-06b-gate-实测与审定)保留 YELLOW。W1-05 原判不变，独立终审、9B 和 GRPO 继续暂缓。
+
+### W1-06B-scale
+
+[在 Colab 打开 06b_scale.ipynb](https://colab.research.google.com/github/rrrrrredy/causal-dual-decision/blob/main/notebooks/06b_scale.ipynb)。选择 A100 80 GB，挂载存放历史产物的同一个 Drive，运行一格。建议留出 2–3 小时及 8–10 GiB 空间。已载入干净底座的 A100 会话也可以运行这一格，复用 `r.model`、`tokenizer` 和 `revision`。
+
+1. [固定配置](configs/w1_06b_scale.yaml)绑定 W1-02 净池、W1-06B 原角色清单和原报告。只打开净池中 Train 的分片。保留旧 4,000 题，新增 8,800 题，单底座依次使用 A2 复评裸底座草稿、B0 生成及评估负例。每片最多 160 题。抽样不使用 duel。
+2. 仅从 A2 第 250 步起训一次。每 100 步保存完整恢复点，中间写入轻量回执和 FP32 主权重哈希。断连后在相同版本重新执行同一格，复用已提交的分片，训练从最近完整快照重放。避免多个会话同时写入。正常结束或 Python 异常退出时恢复并逐张量核对原适配器。
+3. 仅第 800 步进入旧 Dev、Calibration、Routing。对照 B0、B1、B2 的历史预测。按[预登记规则](results/week1.md#w1-06b-scale-与-duel-预登记)评估未融合 S1.5 与 duel，只有 86/512 比例的源区冻结阈值参与绿灯判定。结论、各项检查、分片引用和对照表位于 `MyDrive/causal_dual_decision/w1_06b_scale/<experiment>/report/<run_id>/w1_06b_scale_report.json`，同目录保存 `manifest.json`。任何灯色都不会启动 W1-07。
 
 ### W1-06B-Gate
 

@@ -19,6 +19,7 @@ NEW = (PRIMARY, "classifier_interaction", "entropy_hump", "duel")
 GATES = BASELINES + NEW
 VIEWS = ("routing_oof", "calibration_to_routing", "routing_to_calibration")
 BUDGETS = (10, 20, 30, 50)
+RATIOS = {pct: (pct, 100) for pct in BUDGETS}
 MODES = ("threshold", "exact_replay")
 
 
@@ -86,7 +87,7 @@ def _score(x, gain, duel, target_x, target_duel):
             "entropy_hump": 4*h*(1 - h), "duel": np.concatenate((duel, target_duel))}
 
 
-def _lock_decisions(x, duel, gain, tie, target_x, target_duel, target_tie):
+def _lock_decisions(x, duel, gain, tie, target_x, target_duel, target_tie, ratios):
     # Target input consists solely of S1 features and hashes for deterministic ties.
     n = len(gain)
     scores = _score(x, gain, duel, target_x, target_duel)
@@ -96,8 +97,8 @@ def _lock_decisions(x, duel, gain, tie, target_x, target_duel, target_tie):
         train, test = score[:n], score[n:]
         order = np.lexsort((tie, -train))
         masks[gate], cutoffs[gate] = {}, {}
-        for pct in BUDGETS:
-            k = n * pct // 100
+        for pct, (num, den) in ratios.items():
+            k = n * num // den
             last = order[k - 1]
             cut, key = train[last], tie[last]
             chosen = (train > cut) | ((train == cut) & (tie <= key))
@@ -107,26 +108,27 @@ def _lock_decisions(x, duel, gain, tie, target_x, target_duel, target_tie):
     return {g: s[n:] for g, s in scores.items()}, masks, cutoffs
 
 
-def _oof(d, folds):
+def _oof(d, folds, ratios=RATIOS):
     x, duel = _features(d.x, d.raw)
     scores = {g: np.empty(len(d.y)) for g in GATES}
-    masks = {g: {p: np.zeros(len(d.y), bool) for p in BUDGETS} for g in GATES}
+    masks = {g: {p: np.zeros(len(d.y), bool) for p in ratios} for g in GATES}
     locks = []
     for f in range(diag.FOLDS):
         test = folds == f
         train = ~test
         need(set(d.component[test]).isdisjoint(d.component[train]), "Component crossed folds")
         values, selected, cutoffs = _lock_decisions(
-            x[train], duel[train], d.b1[train] - d.b15[train], d.tie[train], x[test], duel[test], d.tie[test])
+            x[train], duel[train], d.b1[train] - d.b15[train], d.tie[train],
+            x[test], duel[test], d.tie[test], ratios)
         for g in GATES:
             scores[g][test] = values[g]
-            for pct in BUDGETS:
+            for pct in ratios:
                 masks[g][pct][test] = selected[g][pct]
         locks.append({"fold": f, "source_n": int(train.sum()), "cutoffs": cutoffs})
     return scores, masks, locks
 
 
-def _transfer(source, target_raw, lengths, target_tie, t1):
+def _transfer(source, target_raw, lengths, target_tie, t1, ratios=RATIOS):
     # Rebuild target S1 features with the SOURCE temperature, including in reverse.
     k = np.array([len(p) for p in target_raw])
     raw = np.zeros((len(k), 16))
@@ -136,7 +138,7 @@ def _transfer(source, target_raw, lengths, target_tie, t1):
     pre = diag._pre_features(raw, diag._scale(raw, k, t1), k, np.asarray(lengths))
     tx, td = _features(pre, raw)
     scores, masks, cuts = _lock_decisions(x, duel, source.b1 - source.b15, source.tie,
-                                           tx, td, target_tie)
+                                           tx, td, target_tie, ratios)
     return scores, masks, [{"source_n": len(source.y), "cutoffs": cuts}]
 
 
@@ -187,33 +189,46 @@ def _positive(p):
     return bool(p["G_absolute"] > 0 and p["G_relative"] > 0)
 
 
-def _panel(d, decisions, weights, temps, folds=None, references=None):
+def _panel(d, decisions, weights, temps, folds=None, references=None, *,
+           ratios=RATIOS, include=GATES):
     scores, masks, cutoffs = decisions
     gain = d.b1 - d.b15
     groups = _groups(d)
     full_draws = weights @ gain
-    gates = {g: {"threshold": {}, "exact_replay": {}, "scores": scores[g].tolist()} for g in GATES}
+    gates = {g: {"threshold": {}, "exact_replay": {}, "scores": scores[g].tolist()} for g in include}
     ranks = {g: np.argsort(np.lexsort((d.tie, -v))) for g, v in scores.items()}
 
-    for pct in BUDGETS:
-        for mode in MODES:
-            k = len(gain) * pct // 100
-            choices = {g: masks[g][pct] if mode == "threshold" else ranks[g] < k for g in GATES}
+    for pct, (num, den) in ratios.items():
+        modes = ("threshold",) if pct == "stress" else MODES
+        for mode in modes:
+            k = len(gain) * num // den
+            choices = {g: masks[g][pct] if mode == "threshold" else ranks[g] < k for g in include}
             z = np.column_stack(list(choices.values()))
             # Each replicate uses the same component counts for all gates, including Ridge.
             absolute = weights @ (gain[:, None] * z)
-            relative = absolute - (weights @ z) * full_draws[:, None]
+            random = (weights @ z) * full_draws[:, None]
+            relative = absolute - random
             draws = {"G_absolute": absolute, "G_relative": relative}
             base = _point(gain, choices["ridge"])
             for j, (gate, selected) in enumerate(choices.items()):
                 point = _point(gain, selected)
                 need(mode == "threshold" or point["upgrades"] == k, "Exact count mismatch")
                 point["ci95"] = {m: oracle._ci(v[:, j]) for m, v in draws.items()}
+                if "stress" in ratios:
+                    duel = _point(gain, choices["duel"])
+                    point["paired_minus_duel"] = {
+                        m: {"difference": point[m] - duel[m],
+                            "ci95": oracle._ci(v[:, j] - v[:, include.index("duel")])}
+                        for m, v in draws.items()}
+                    expected = point["rate"] * gain.mean()
+                    point["matched_random"] = {
+                        "upgrades": point["upgrades"], "G_absolute": expected, "G_relative": 0.,
+                        "hard_brier": d.b1.mean() - expected, "absolute_ci95": oracle._ci(random[:, j])}
                 point["paired_minus_ridge"] = {
                     m: {"difference": point[m] - base[m],
-                        "ci95": oracle._ci(v[:, j] - v[:, GATES.index("ridge")])}
+                        "ci95": oracle._ci(v[:, j] - v[:, include.index("ridge")])}
                     for m, v in draws.items()}
-                if pct == 20:
+                if pct in (20, "stress"):
                     point["selected_indices"] = np.flatnonzero(selected).tolist()
                     point["groups"] = {key: _point(gain, selected, ix) for key, ix in groups.items()}
                     point["drop_largest_positive_component"] = _drop(d, gain, selected)
@@ -221,7 +236,7 @@ def _panel(d, decisions, weights, temps, folds=None, references=None):
                         parts = [_point(gain, selected, folds == i) for i in range(diag.FOLDS)]
                         point["folds"] = parts
                         point["dual_positive_folds"] = sum(_positive(p) for p in parts)
-                        if gate in BASELINES:
+                        if pct == 20 and references is not None and gate in BASELINES:
                             count, a, r, wins = references[gate]
                             need(count == point["upgrades"] and wins == point["dual_positive_folds"]
                                  and abs(a - point["G_absolute"]) < 1e-9

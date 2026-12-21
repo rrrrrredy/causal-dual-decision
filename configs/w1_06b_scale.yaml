@@ -1,0 +1,20 @@
+# Colab only. Inherit the W1-04 tokenizer, A2, Train, Dev, batching and loss weights.
+pool: [5c0c15e91549189fa6e0aae981c6b0e5ac035b2becc5514c913756023e9ce3d2, d8c05b11e10395f659d63d58ab83ca658998aca5af883cbf57aa609348b9cdd6]
+old_experiment: "5ed6ec17371f6a529d3e7f2aefee18cf2190ab13c64694a2288814194aff2c2b"
+old_selection: ["fbb8541137f00a372ed74a5c504780cb8041003c6c1304b6c2ab19d431113169", "5d27d8b552634c1690eb314c8ddfcbab8fcb2d1d34c99e8e686088db9f816f53"]
+old_report_manifest: "d7fa4f8eab6c70ec8a708a8f695fe6976f4d1e34f6dde4eccb192110b245fc63"
+old_report_sha256: "442c27bb3b6c53e22d9c8cf9f3ce933fe465025acf25a9a89686f7b55b6de596"
+
+# Train-only. One new representative per unused component. No gate score for sampling.
+shard_size: 160
+wrong_confidence: 0.90
+negative_prompts: 1600
+updates: 800
+learning_rate: 0.00002
+warmup_updates: 25
+checkpoint_every: 100
+lambda_brier: 0.5
+
+# Only step 800 and these frozen actions can qualify for an independent review.
+primary: duel
+stress_rank: [86, 512]
