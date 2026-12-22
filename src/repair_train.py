@@ -216,7 +216,7 @@ def prepare(run, exp, rows, decoder, cfg, params, b0):
     return steps, {"selection": art.ref, "mining": summary, "plan": plan.ref}
 
 
-def _micro_loss(decoder, batch, lam):
+def _micro_loss(decoder, batch, lam, logp0=None):
     """Full-update denominators. Negative bodies are context only, including the close."""
     device, cfg = decoder.device, decoder.cfg
     ids, mask = d.left_pad([x[0] for x in batch], decoder.tok.pad_token_id, device)
@@ -231,7 +231,18 @@ def _micro_loss(decoder, batch, lam):
     # All 16 prefixes, even the negative, predict an option at P[-1].
     boundary = torch.tensor([ids.size(1) - 1 - x[2] for x in batch], device=device)
     prefix = h[torch.arange(len(batch), device=device), boundary]
-    l1 = stage_b._decisions(prefix, decoder.projection, q, valid) / 16
+    if logp0 is None:
+        l1 = stage_b._decisions(prefix, decoder.projection, q, valid) / 16
+    else:
+        # Same UID and actual prefix as the scheduled example. Mask BEFORE subtracting:
+        # invalid options must never evaluate -inf - -inf or 0 * -inf.
+        frozen = [logp0[x[4]] for x in batch]
+        ref = torch.tensor([v + [0.] * (16 - len(v)) for v in frozen], dtype=torch.float32, device=device)
+        logits = F.linear(prefix.float(), *decoder.projection).masked_fill(~valid, -torch.inf)
+        logp = logits.log_softmax(-1).masked_fill(~valid, 0.)
+        ce1 = -(q * logp).sum() / 16
+        kl = (ref.exp().masked_fill(~valid, 0.) * (ref - logp)).sum() / 16
+        l1 = (ce1 + cfg["s1_kl"] * kl) / (1. + cfg["s1_kl"])
     ld = l2 = brier = l1.new_zeros(())
     if batch[0][2]:
         logits = F.linear(h[:, -1].float(), *decoder.projection).masked_fill(~valid, -torch.inf)
@@ -255,7 +266,8 @@ def _micro_loss(decoder, batch, lam):
                   zip(torch.cat(states).split(32), tokens.split(32), strict=True)]
             ld = torch.dot(torch.cat(ce), torch.tensor(weights, device=device, dtype=torch.float32))
     (cfg["w1"] * l1 + cfg["wd"] * ld + cfg["w2"] * (l2 + lam * brier)).backward()
-    return torch.stack([v.detach() for v in (l1, ld, l2, brier)])
+    terms = (l1, ld, l2, brier) if logp0 is None else (l1, ld, l2, brier, ce1, kl)
+    return torch.stack([v.detach() for v in terms])
 
 
 def _record(folder, master, step, item):
@@ -275,8 +287,9 @@ def _record(folder, master, step, item):
         journal.publish([("update.json", ck._json_bytes(item))])
 
 
-def fit(folder, decoder, params, a2, steps, cfg, lam):
-    """Same A2 FP32 initialization, BF16 execution, optimizer and LR schedule as W1-04."""
+def fit(folder, decoder, params, a2, steps, cfg, lam, *, logp0=None):
+    """FP32 adapter initialization, BF16 execution and optional frozen S1 regularization."""
+    d.need(("s1_kl" in cfg) == (logp0 is not None), "S1 reference and KL configuration must agree")
     start, ref, stats = train._latest(folder, len(steps))
     name = folder.name
     print(f"[{name}] full snapshot {start}/{len(steps)} | lambda={lam} | plan={folder.parent.name[:12]}", flush=True)
@@ -319,7 +332,7 @@ def fit(folder, decoder, params, a2, steps, cfg, lam):
             losses = 0
             for task in steps[step - 1]:
                 for batch in stage_b._microbatches(task, cfg):
-                    losses = losses + _micro_loss(decoder, batch, lam)
+                    losses = losses + _micro_loss(decoder, batch, lam, logp0)
                     for key, p in params.items():
                         d.need(p.grad is not None, f"Disconnected LoRA: {key}")
                         dst = master[key]
@@ -334,9 +347,11 @@ def fit(folder, decoder, params, a2, steps, cfg, lam):
             opt.step()
             scheduler.step()
             train._copy(params, master)
-            s1, draft, s15, brier = losses.tolist()
+            s1, draft, s15, brier, *regularization = losses.tolist()
             item = {"step": step, "s1": s1, "draft": draft, "s15_ce": s15, "s15_brier": brier,
                     "grad_norm": norm.item(), "lr": lr, "peak_GiB": torch.cuda.max_memory_allocated(0) / 2**30}
+            if regularization:
+                item["s1_ce"], item["s1_kl"] = regularization
             stats.append(item)
             if step % cfg["checkpoint_every"] == 0 or step == len(steps):
                 ref = train._checkpoint(folder, step, master, opt, scheduler, stats)

@@ -1,0 +1,21 @@
+# Read Train candidates and the step-800 adapter before training.
+diagnostic: ["e04fe8edfddd9669c68509fc94484173b56b6edf7d75fa44b4b07db4a42bec38", "4a8c98234da90cd430a86f17972c686144c4e44c269891a739c38d530a260dd6"]
+diagnostic_sha256: "b0a6ae053e8d1c1658f363fa496d075bd199adf175c06c49732d62fd96fe196c"
+parent_adapter_sha256: "4dee9609cf9ceca731057a3ea33c2c0d3e4a4b47fc758c3142ecb4e830d02dd6"
+
+# Open the old development report and paired predictions only after step 100.
+parent_report: ["6285ffe366151c579c84ee31bc2a1aaee5f7c00a3ca02d747062bf18bc24b27a", "f9457ffe2c703049b3888ba7a2ebcd4399da1b0a5aee7c0afb19b9f8fb4c9ebb"]
+parent_report_sha256: "5bc4d8d724f6e59dbac90bda43df570bc2b1c0c931473aa3e0da4c4c645de370"
+
+# The W1-04 view / Train representative seed remains 42.
+selection_seed: 62019
+negative_targets: {moderate_wrong_up_WW: 50, RW: 25, other_high_entropy_WW: 25}
+updates: 100
+learning_rate: 0.000005
+warmup_updates: 3
+checkpoint_every: 50
+max_grad_norm: 1.0
+s1_kl: 0.5
+lambda_brier: 0.5
+primary: duel
+stress_rank: [86, 512]

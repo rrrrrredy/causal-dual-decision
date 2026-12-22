@@ -2,7 +2,15 @@
 
 本项目研究 [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) 上的单 LoRA 双模决策。System 1 用一次 Prefill 读取选项概率，生成 0 个 Token。System 1.5 复用同一前缀状态，用最多 64 个额外 Token 做短推理，再次读取选项分布。两条路径共用因果语言主干和原生 LM Head。
 
-**当前阶段为 W1-06B-Refresh-Diag，待 Colab 实测。** [扩量审计](results/week1.md#w1-06b-scale-实测与审定)保留 YELLOW。本轮仅在全新 Train 组件上诊断强 S1 下的草稿选择与生成质量，所有建议均需另行决定。
+**当前阶段为 W1-06B-Refresh-SFT，待 Colab 实测。** [强参考交叉诊断](results/week1.md#w1-06b-refresh-diag-实测与审定)的两项建议均达标，先做一次 100 步续训。扩量组 YELLOW 保留，偏好优化和独立验收继续暂缓。
+
+### W1-06B-Refresh-SFT
+
+[在 Colab 打开 06b_refresh_sft.ipynb](https://colab.research.google.com/github/rrrrrredy/causal-dual-decision/blob/main/notebooks/06b_refresh_sft.ipynb)。选择 A100 80 GB，挂载原实验 Drive，运行唯一代码格。建议预留 45–60 分钟和 3 GiB 新增空间。
+
+1. [固定配置](configs/w1_06b_refresh_sft.yaml)绑定诊断报告、8 个配对分片的上级清单、B2-scale 第 800 步权重及旧开发报告。先保留稀缺负题，仅在正题不足 300 时做最少替换。只从未曝光的 Train 组件中取新锚题。训练前对 1,600 个实际输入前缀分片保存冻结概率和对数概率。
+2. 新建 AdamW，执行 100 步，每步 12 个锚题、3 条正草稿、1 条屏蔽生成损失的负草稿。第 50、100 步提交完整恢复点。断连后用相同代码和运行环境重新执行本格。已提交分片复用，未完成的训练从最近完整快照重放。请保持单写入会话。
+3. 只评第 100 步，复用旧 Dev、Calibration、Routing 和父模型已保存的配对预测。按[预登记规则](results/week1.md#w1-06b-refresh-sft-预登记)分别检查原 13 项与 4 项强参考保护。报告位于 `MyDrive/causal_dual_decision/w1_06b_refresh_sft/<run_id>/w1_06b_refresh_sft_report.json`，同目录有 `manifest.json`、训练计划、参考分布、快照和预测。任何灯色都不会自动执行下一阶段。
 
 ### W1-06B-Refresh-Diag
 
