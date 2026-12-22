@@ -1,0 +1,23 @@
+# Only the Train selection from Refresh-SFT. Never open its development report.
+sft_run: "2bad05574dd8ce6e11d85b6f60996b78dbab71e3e1b2ad43655be554184f345a"
+selection: ["d26a9dd47aad8998eb1027f1361feda87391b1fa51748fbbc72535fb7cb8845c", "e021d66f196f444622482d7fb98eae12d7914a362955f63e86ebd766b630f38e"]
+
+# B2-scale step 800, native P, original order. No teacher message or fitted temperature.
+sample_seed: 62021
+questions: 256
+part_size: 128
+draws: 4
+temperature: 0.7
+top_k: 32
+token_limit: 64
+high_duel_fraction: 0.20  # Descriptive only, after sampling. Break ties by UID.
+decision:
+  seed: 62022
+  bootstrap: 2000
+  min_natural_coverage: 0.80
+  preference_gap: 0.005  # Hard best vs fixed S1, greedy and mean. All three soft gains > 0.
+  empty_gap: 0.0        # D_empty hard, lower 95% bound and soft gain must strictly exceed this.
+  pair_win_margin: 0.010
+  min_pair_rate: 0.0625  # >= 16/256 in either channel separately, never pool the counts.
+  material_gain: 0.002   # A2 requires both oracle-or-skip upper bounds below this value.
+  queue: [A1, A2, A3]    # Advisory only. No optimizer, automatic mining or independent review.
