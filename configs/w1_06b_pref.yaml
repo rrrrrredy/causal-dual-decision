@@ -1,0 +1,25 @@
+# One pre-registered run. The parent and old development pins come from Refresh-SFT.
+native_pin: ["a9d963efce1d04d6fdebd34a6dd343d22703e84631de4cf68fe4ca4d2bb0bd86", "ca88cf951a324d3c6ba22635947b92b0f849c69819817dd8774c53b0e37052e0"]
+native_report_sha256: "62ed133d0b1858743434871abe14773e910453e0504f672d894b70b9bce0b606"
+mining_seed: 62023
+plan_seed: 62024
+mining_counts: [2048, 2560, 3072]
+pairs: 128
+guards: 64
+anchors: 704
+updates: 64
+learning_rate: 0.000003
+warmup_updates: 3
+checkpoint_every: 32
+max_grad_norm: 1.0
+beta: 2.0
+w1: 1.0
+w2: 0.50
+w_pref: 0.25
+w_pos: 0.25
+s1_kl: 0.5
+lambda_brier: 0.5
+# Paired Train mechanism review only. No threshold or checkpoint selection.
+gap_denominator: 0.0218161931
+mechanism_seed: 62025
+greedy_floor: 0.005
