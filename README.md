@@ -2,7 +2,15 @@
 
 本项目研究 [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) 上的单 LoRA 双模决策。System 1 用一次 Prefill 读取选项概率，生成 0 个 Token。System 1.5 复用同一前缀状态，用最多 64 个额外 Token 做短推理，再次读取选项分布。两条路径共用因果语言主干和原生 LM Head。
 
-**当前阶段为 W1-06B-scale，4B 开发实验待 Colab 实测。** [Gate 归档](results/week1.md#w1-06b-gate-实测与审定)保留 YELLOW。W1-05 原判不变，独立终审、9B 和 GRPO 继续暂缓。
+**当前阶段为 W1-06B-Refresh-Diag，待 Colab 实测。** [扩量审计](results/week1.md#w1-06b-scale-实测与审定)保留 YELLOW。本轮仅在全新 Train 组件上诊断强 S1 下的草稿选择与生成质量，所有建议均需另行决定。
+
+### W1-06B-Refresh-Diag
+
+[在 Colab 打开 06b_refresh_diag.ipynb](https://colab.research.google.com/github/rrrrrredy/causal-dual-decision/blob/main/notebooks/06b_refresh_diag.ipynb)。选择 A100 80 GB，挂载保存原实验的同一 Drive，执行一格。建议预留 75–90 分钟和 0.5 GiB 新增空间。需要原始 Train 净池与工作集、扩量筛查清单、A2 第 250 步和 B2-scale 第 800 步的适配器。
+
+1. 按[固定配置](configs/w1_06b_refresh_diag.yaml)排除原 4,000 题和全部历史筛查组件，在其余 Train 组件中自然抽取 1,024 题。裸底座和 B2-scale 共享短提示，各生成四条。另测原生前缀贪心和空思考。两套冻结参考器对同一批候选交叉评分。
+2. 每 128 题分开提交两组生成结果和配对评分。中断后使用同一版本、同一 Drive 运行同一格。报告、清单与分片位于 `MyDrive/causal_dual_decision/w1_06b_refresh_diag/<run_id>/`。控制台显示报告路径、SHA-256 和建议。保持单写入会话。
+3. 报告的 `paired_shards` 按顺序指向 8 个配对清单。每个清单同目录的 `candidates.jsonl` 保存原始 Train 行、组件、标签与软目标、三视图长度、两支 S1、十条候选的正文及完整评分后缀、闭合状态、双参考原始概率与收益、四格入选标签。后续可按 UID 与候选标签直接复用，无需重采。筛选结果使用标签，详见[预登记与决策口径](results/week1.md#w1-06b-refresh-diag-预登记)。
 
 ### W1-06B-scale
 

@@ -1,0 +1,29 @@
+# Train-only parents. Neither a development report nor an optimizer state is needed.
+scale_experiment: "ce4a0b7d62428e899287eabcdbc9f32555e3377e43fef53da05ea8c237089e58"
+extension: ["bd578a148d6203deff4167ee80805efbcaaf7208fb1d844bf077a50ee210dbe0","de2104edb6392cc05ae4b3119b350721887a628c83c6bba95456a4744436a674"]
+plan: ["06792e8c80d2250af8e6d3cea38c38aca02cfba7490d10caf2ce4e20de042cf7","1245328c5a0d3a820f7d423a2b28f98d5dadf608cd92d0f4b20fe0b2372650c8"]
+a2_run: "0250-44eecfdb5d344fb4a35456fc1f7db89f"
+scale_checkpoint: ["0800-00e80c8570d34dd39974665e1d785d5f","a777a81cb2adc58739b3aa2d686984e4ff118eb7b3a2df83417704a2208cce91"]
+
+# Both generators get exactly the same W1-04 short-note prompt (style 0) four times.
+# temperature=0.7, top_k=32 and the A2 / Train inputs are inherited from w1_04.yaml.
+sample_seed: 62017
+questions: 1024
+part_size: 128
+draws: 4
+teacher_style: 0
+token_limit: 64
+
+# Ordered engineering suggestions only. No training, gate fit or independent validation.
+decision:
+  bootstrap: 2000
+  seed: 62018
+  min_natural_coverage: 0.80
+  min_condition_questions: 128
+  stale_rate: 0.25
+  min_positive_questions: 128
+  material_gain: 0.002
+  preference_gap: 0.005
+  min_distinct_pairs: 64
+  pair_win_margin: 0.010
+  queue: [REFRESH_SFT, PREFERENCE_REVIEW, BUDGET_OR_TEACHER, INCONCLUSIVE]
